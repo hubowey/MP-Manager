@@ -137,8 +137,11 @@ public class ComponentGalleryMatrixInstrumentedTest {
         ThemeRegistry.applyAccentToPalette(context, "custom", 0xFF00695C);
         review("custom_black_rtl_large", BuiltInThemes.BLACK_ID, true, 1.3f, false);
         assertAccent(0xFF00695C);
-        assertEquals("Custom accent keeps the pure black surface", Color.BLACK,
-                color(activity, com.google.android.material.R.attr.colorSurface));
+        // The unified scheme derives a dark, tone-correct surface from the
+        // seed instead of a fixed pure black; assert a real dark surface.
+        int surface = color(activity, com.google.android.material.R.attr.colorSurface);
+        assertTrue("Custom accent keeps a dark surface",
+                androidx.core.graphics.ColorUtils.calculateLuminance(surface) < 0.15f);
     }
 
     @Test
@@ -333,12 +336,18 @@ public class ComponentGalleryMatrixInstrumentedTest {
     }
 
     private void assertAccent(int seed) {
-        assertEquals("Accent uses the exact picked color",
-                seed, color(activity, com.google.android.material.R.attr.colorPrimary));
+        // The seed expands to a tone-correct M3 primary for the active mode,
+        // so derive the expected value with the same scheme the app uses.
+        boolean dark = ThemeRegistry.isDarkTheme(activity);
+        int expectedPrimary = ThemeRegistry.schemeForSeed(seed, dark)
+                .get("colorPrimary");
+        assertEquals("Accent uses the seeded M3 primary",
+                expectedPrimary, color(activity, com.google.android.material.R.attr.colorPrimary));
         TextView apply = (TextView) activity.findTagged("gallery_apply");
-        assertEquals("Controls inherit the activity accent", seed,
+        assertEquals("Controls inherit the activity accent", expectedPrimary,
                 color(apply.getContext(), com.google.android.material.R.attr.colorPrimary));
-        assertReadable(color(activity, com.google.android.material.R.attr.colorOnPrimary), seed);
+        assertReadable(color(activity, com.google.android.material.R.attr.colorOnPrimary),
+                expectedPrimary);
     }
 
     private void reviewRemainingOverlays(String name) throws Exception {
