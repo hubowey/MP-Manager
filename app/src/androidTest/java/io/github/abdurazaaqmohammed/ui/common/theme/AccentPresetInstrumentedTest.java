@@ -20,12 +20,12 @@ import io.github.abdurazaaqmohammed.MPManager.R;
 import io.github.abdurazaaqmohammed.ui.common.components.gallery.ComponentGalleryActivity;
 
 /**
- * Accent-preset F6 triage (§8.115): the eight {@code ThemeOverlay.Accent.*}
- * styles intentionally define fixed token values. Each preset resolves its
- * documented primary hex for {@code colorPrimary}/{@code android:colorAccent}
- * and white for {@code colorOnPrimary} — guarding the definitions against
- * accidental edits and documenting that these literals are the source, not
- * stray theme-surviving colors.
+ * Accent-preset regression: the eight {@code ThemeOverlay.Accent.*} styles
+ * define the light Material 3 scheme produced by each seed in
+ * ThemeRegistry.ACCENT_PRESETS. These literals are the
+ * definition source for pre-API 30 devices. The test guards each preset's
+ * primary/on-primary/secondary-container roles against accidental edits so
+ * the static overlay path stays consistent with the runtime loader path.
  */
 public class AccentPresetInstrumentedTest {
 
@@ -51,28 +51,28 @@ public class AccentPresetInstrumentedTest {
         host = null;
     }
 
-    @Test public void presetsResolveDefinedPrimaryAndReadableOnColor() {
-        assertPreset(R.style.ThemeOverlay_Accent_Purple, 0xFF6750A4, Color.WHITE);
-        assertPreset(R.style.ThemeOverlay_Accent_Blue, 0xFF1565C0, Color.WHITE);
-        assertPreset(R.style.ThemeOverlay_Accent_Teal, 0xFF00897B, Color.WHITE);
-        assertPreset(R.style.ThemeOverlay_Accent_Green, 0xFF2E7D32, Color.WHITE);
-        assertPreset(R.style.ThemeOverlay_Accent_Amber, 0xFFFF8F00, Color.BLACK);
-        assertPreset(R.style.ThemeOverlay_Accent_Orange, 0xFFE65100, Color.WHITE);
-        assertPreset(R.style.ThemeOverlay_Accent_Red, 0xFFC62828, Color.WHITE);
-        assertPreset(R.style.ThemeOverlay_Accent_Pink, 0xFFAD1457, Color.WHITE);
+    @Test public void presetsResolveDefinedSchemeRoles() {
+        // Values are the light baseline roles for each seed in
+        // ThemeRegistry.ACCENT_PRESETS (primary / secondaryContainer).
+        assertPreset(R.style.ThemeOverlay_Accent_Purple, 0xFF65558F, 0xFFE8DEF8);
+        assertPreset(R.style.ThemeOverlay_Accent_Blue, 0xFF495D92, 0xFFDCE2F9);
+        assertPreset(R.style.ThemeOverlay_Accent_Teal, 0xFF006A6A, 0xFFCCE8E7);
+        assertPreset(R.style.ThemeOverlay_Accent_Green, 0xFF37693D, 0xFFD4E8D0);
+        assertPreset(R.style.ThemeOverlay_Accent_Amber, 0xFF865319, 0xFFFFDCBE);
+        assertPreset(R.style.ThemeOverlay_Accent_Orange, 0xFF8C4E28, 0xFFFFDBC9);
+        assertPreset(R.style.ThemeOverlay_Accent_Red, 0xFF904A42, 0xFFFFDAD5);
+        assertPreset(R.style.ThemeOverlay_Accent_Pink, 0xFF8C4A5D, 0xFFFFD9E1);
     }
 
-    private void assertPreset(int styleRes, int expectedPrimary, int expectedOn) {
+    private void assertPreset(int styleRes, int expectedPrimary, int expectedSecondaryContainer) {
         Context themed = new ContextThemeWrapper(host, styleRes);
         assertEquals("colorPrimary for " + styleRes, expectedPrimary,
                 resolve(themed, com.google.android.material.R.attr.colorPrimary));
         assertEquals("android:colorAccent for " + styleRes, expectedPrimary,
                 resolve(themed, android.R.attr.colorAccent));
-        assertEquals("colorOnPrimary for " + styleRes, expectedOn,
+        assertEquals("colorOnPrimary for " + styleRes, Color.WHITE,
                 resolve(themed, com.google.android.material.R.attr.colorOnPrimary));
-        assertEquals("colorOnPrimaryContainer for " + styleRes, expectedOn,
-                resolve(themed, com.google.android.material.R.attr.colorOnPrimaryContainer));
-        assertEquals("colorSecondaryContainer for " + styleRes, expectedPrimary,
+        assertEquals("colorSecondaryContainer for " + styleRes, expectedSecondaryContainer,
                 resolve(themed, com.google.android.material.R.attr.colorSecondaryContainer));
     }
 

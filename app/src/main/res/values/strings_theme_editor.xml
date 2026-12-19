@@ -44,6 +44,12 @@
 
     <string name="theme_editor_section_colors">Colors</string>
     <string name="theme_editor_colors_hint">Tap a color chip to edit it. Unset colors use the app defaults.</string>
+    <string name="theme_editor_generate_seed">Generate palette from seed</string>
+    <string name="theme_editor_generate_seed_hint">Pick one seed color to fill every color role with a matching Material 3 palette. Individual chips can still be edited afterwards.</string>
+    <string name="theme_editor_group_core">Core colors</string>
+    <string name="theme_editor_group_surface">Surface colors</string>
+    <string name="theme_editor_group_chrome">Bars &amp; icons</string>
+    <string name="theme_editor_group_editor">Editor colors</string>
     <string name="theme_editor_default">Default</string>
     <string name="theme_editor_reset">Reset</string>
     <string name="theme_editor_color_description">%1$s, currently %2$s. Double-tap to edit.</string>

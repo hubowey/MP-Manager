@@ -365,21 +365,37 @@ public final class ThemeEditorDialog {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, padSmall));
 
-            // Colors: horizontally scrollable chip strip.
+            // Colors: a seed generator plus grouped, horizontally scrollable
+            // chip strips. Grouping keeps the large token set approachable.
             addSectionHeader(root, R.string.theme_editor_section_colors);
-            HorizontalScrollViewHost colorScroller = new HorizontalScrollViewHost(dialogContext);
-            colorScroller.setHorizontalScrollBarEnabled(false);
-            LinearLayout colorRow = new LinearLayout(dialogContext);
-            colorRow.setOrientation(LinearLayout.HORIZONTAL);
-            for (String token : CHIP_TOKENS) {
-                colorRow.addView(colorChip(dialogContext, token));
-            }
-            colorScroller.addView(colorRow, new ViewGroup.LayoutParams(
+            MaterialButton generateButton = outlinedButton(
+                    dialogContext, R.string.theme_editor_generate_seed);
+            generateButton.setOnClickListener(v -> showSeedGenerator());
+            root.addView(generateButton, marginParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
-            root.addView(colorScroller, marginParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, padSmall));
+            for (ColorGroup group : COLOR_GROUPS) {
+                TextView groupLabel = new TextView(dialogContext);
+                groupLabel.setText(group.titleRes);
+                groupLabel.setTextSize(13);
+                groupLabel.setTypeface(groupLabel.getTypeface(), android.graphics.Typeface.BOLD);
+                AppFont.applyTo(groupLabel);
+                groupLabel.setPadding(dp(dialogContext, 4), dp(dialogContext, 4), 0, 0);
+                root.addView(groupLabel);
+                HorizontalScrollViewHost scroller = new HorizontalScrollViewHost(dialogContext);
+                scroller.setHorizontalScrollBarEnabled(false);
+                LinearLayout row = new LinearLayout(dialogContext);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                for (String token : group.tokens) {
+                    row.addView(colorChip(dialogContext, token));
+                }
+                scroller.addView(row, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                root.addView(scroller, marginParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, padSmall));
+            }
             TextView colorMore = new TextView(dialogContext);
             colorMore.setText(R.string.theme_editor_colors_hint);
             colorMore.setTextSize(12);
@@ -608,6 +624,50 @@ public final class ThemeEditorDialog {
             preview.invalidate();
         }
 
+        /** Seed generator: pick one color and fill every palette token with a
+         *  matching Material 3 scheme. Uses the same algorithm as the accent
+         *  path so a seed always produces one consistent palette. */
+        private void showSeedGenerator() {
+            int initial = draft.colors.get("colorPrimary") != null
+                    ? draft.colors.get("colorPrimary") : 0xFF6750A4;
+            MaterialAlertDialogBuilder builder = BaseDialog.builder(activity);
+            Context ctx = builder.getContext();
+            int pad = dp(ctx, 16);
+            LinearLayout root = new LinearLayout(ctx);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setPadding(pad, pad / 2, pad, 0);
+
+            TextView hint = new TextView(ctx);
+            hint.setText(R.string.theme_editor_generate_seed_hint);
+            hint.setTextSize(12);
+            AppFont.applyTo(hint);
+            root.addView(hint);
+
+            ColorWheelView wheel = new ColorWheelView(ctx);
+            root.addView(wheel, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 280)));
+
+            final int[] chosen = {initial};
+            final androidx.appcompat.app.AlertDialog[] dialogRef = new androidx.appcompat.app.AlertDialog[1];
+            Runnable commit = () -> {
+                Map<String, Integer> scheme = ThemeRegistry.schemeForSeed(chosen[0], draft.dark);
+                for (Map.Entry<String, Integer> role : scheme.entrySet()) {
+                    draft.colors.put(role.getKey(), role.getValue());
+                }
+                for (String token : CHIP_TOKENS) {
+                    if (scheme.containsKey(token)) updateChip(token);
+                }
+                preview.invalidate();
+                if (dialogRef[0] != null && dialogRef[0].isShowing()) dialogRef[0].dismiss();
+            };
+            wheel.setListener(() -> chosen[0] = wheel.getColor(255));
+            wheel.setCommitListener(commit);
+            wheel.setColor(initial);
+            dialogRef[0] = DialogUtil.showHorizontal(builder
+                    .setTitle(R.string.theme_editor_generate_seed)
+                    .setView(KeyboardUtil.boundedScroll(ctx, root)));
+        }
+
         /** Full color editor: wheel + hex + reset to default. */
         private void showColorEditor(String token, View chipSwatch, TextView chipCaption) {
             showColorEditor(token, token, chipSwatch, chipCaption, draft.colors, false);
@@ -644,6 +704,7 @@ public final class ThemeEditorDialog {
             root.addView(row);
 
             final int[] chosen = {initial == null ? 0xFF6750A4 : initial};
+            final androidx.appcompat.app.AlertDialog[] dialogRef = new androidx.appcompat.app.AlertDialog[1];
             Runnable sync = () -> {
                 int color = chosen[0];
                 swatch.setBackgroundColor(color);
@@ -653,9 +714,23 @@ public final class ThemeEditorDialog {
                     hexInput.setText(text);
                 }
             };
+            Runnable commit = () -> {
+                store.put(token, chosen[0]);
+                // LocalThemes mirrors this field over the token on save.
+                if (!syntax && "wallpaper_scrim".equals(token)) {
+                    draft.scrim = chosen[0];
+                }
+                updateChip(key, token, store);
+                if (dialogRef[0] != null && dialogRef[0].isShowing()) dialogRef[0].dismiss();
+            };
             wheel.setListener(() -> {
                 chosen[0] = wheel.getColor(Color.alpha(chosen[0]));
                 sync.run();
+            });
+            wheel.setCommitListener(commit);
+            hexInput.setOnEditorActionListener((v, actionId, event) -> {
+                commit.run();
+                return true;
             });
             hexInput.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -684,16 +759,7 @@ public final class ThemeEditorDialog {
 
             builder.setTitle(syntax ? syntaxLabel(activity, token)
                             : colorLabel(activity, token))
-                    .setView(KeyboardUtil.boundedScroll(dialogContext, root))
-                    .setPositiveButton(android.R.string.ok, (d, w) -> {
-                        store.put(token, chosen[0]);
-                        // LocalThemes mirrors this field over the token on save.
-                        if (!syntax && "wallpaper_scrim".equals(token)) {
-                            draft.scrim = chosen[0];
-                        }
-                        updateChip(key, token, store);
-                    })
-                    .setNegativeButton(android.R.string.cancel, null);
+                    .setView(KeyboardUtil.boundedScroll(dialogContext, root));
             if (initial != null) {
                 builder.setNeutralButton(R.string.theme_editor_reset, (d, w) -> {
                     store.remove(token);
@@ -703,7 +769,8 @@ public final class ThemeEditorDialog {
                     updateChip(key, token, store);
                 });
             }
-            KeyboardUtil.resizeForIme(DialogUtil.showHorizontal(builder));
+            dialogRef[0] = DialogUtil.showHorizontal(builder);
+            KeyboardUtil.resizeForIme(dialogRef[0]);
         }
 
         // ----- image rows -----
@@ -1763,6 +1830,45 @@ public final class ThemeEditorDialog {
             "editor_line_number", "editor_line_number_current",
             "editor_selection", "editor_current_line",
             "editor_match_highlight",
+    };
+
+    /** Color chips split into labeled groups. Every token from CHIP_TOKENS
+     *  appears in exactly one group so the flat strip keeps the same coverage. */
+    private static final class ColorGroup {
+        final int titleRes;
+        final String[] tokens;
+        ColorGroup(int titleRes, String[] tokens) {
+            this.titleRes = titleRes;
+            this.tokens = tokens;
+        }
+    }
+
+    private static final ColorGroup[] COLOR_GROUPS = {
+            new ColorGroup(R.string.theme_editor_group_core, new String[]{
+                    "colorPrimary", "colorOnPrimary", "colorPrimaryContainer",
+                    "colorOnPrimaryContainer", "colorSecondary", "colorOnSecondary",
+                    "colorSecondaryContainer", "colorOnSecondaryContainer",
+                    "colorTertiary", "colorOnTertiary", "colorTertiaryContainer",
+                    "colorOnTertiaryContainer", "colorError", "colorOnError",
+                    "colorErrorContainer", "colorOnErrorContainer",
+            }),
+            new ColorGroup(R.string.theme_editor_group_surface, new String[]{
+                    "colorSurface", "colorOnSurface", "colorSurfaceVariant",
+                    "colorOnSurfaceVariant", "colorSurfaceContainerLowest",
+                    "colorSurfaceContainerLow", "colorSurfaceContainer",
+                    "colorSurfaceContainerHigh", "colorSurfaceContainerHighest",
+                    "colorSurfaceDim", "colorSurfaceBright", "colorSurfaceInverse",
+                    "colorOnSurfaceInverse", "colorPrimaryInverse",
+            }),
+            new ColorGroup(R.string.theme_editor_group_chrome, new String[]{
+                    "nav_bar", "status_bar", "list_highlight", "folder_icon_bg",
+                    "file_icon_bg", "wallpaper_scrim",
+            }),
+            new ColorGroup(R.string.theme_editor_group_editor, new String[]{
+                    "editor_background", "editor_text", "editor_gutter",
+                    "editor_line_number", "editor_line_number_current",
+                    "editor_selection", "editor_current_line", "editor_match_highlight",
+            }),
     };
 
     /** Editor syntax categories accepted by the theme contract. */

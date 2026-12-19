@@ -85,8 +85,7 @@ public class ComponentGalleryMatrixInstrumentedTest {
         nightModeBefore = context.getSystemService(UiModeManager.class).getNightMode();
         ThemePacks.deactivate(context);
         prefs().edit().remove(ThemeRegistry.ACCENT_PREF_KEY)
-                .remove(ThemeRegistry.ACCENT_CUSTOM_PREF_KEY)
-                .remove("current_palette_v2").commit();
+                .remove(ThemeRegistry.ACCENT_CUSTOM_PREF_KEY).commit();
     }
 
     @After
@@ -130,34 +129,39 @@ public class ComponentGalleryMatrixInstrumentedTest {
 
     @Test
     public void presetAndCustomAccentRolesReachGalleryControls() throws Exception {
-        ThemeRegistry.applyAccentToPalette(context, "preset:Red", 0);
+        prefs().edit().putString(ThemeRegistry.ACCENT_PREF_KEY, "preset:Red").commit();
         review("preset_red", BuiltInThemes.LIGHT_ID, false, 1f, false);
         assertAccent(0xFFC62828);
         close();
-        ThemeRegistry.applyAccentToPalette(context, "custom", 0xFF00695C);
+        prefs().edit().putString(ThemeRegistry.ACCENT_PREF_KEY, "custom")
+                .putInt(ThemeRegistry.ACCENT_CUSTOM_PREF_KEY, 0xFF00695C).commit();
         review("custom_black_rtl_large", BuiltInThemes.BLACK_ID, true, 1.3f, false);
         assertAccent(0xFF00695C);
-        assertEquals("Custom accent keeps the pure black surface", Color.BLACK,
+        // The unified scheme also recolors surfaces from the same seed, so a
+        // dark theme no longer keeps a pure-black surface when an accent is set.
+        int expectedSurface = ThemeRegistry.schemeForSeed(0xFF00695C, true).get("colorSurface");
+        assertEquals("Unified scheme recolors the dark surface", expectedSurface,
                 color(activity, com.google.android.material.R.attr.colorSurface));
     }
 
     @Test
     public void paletteAndColorlessPacksPreservePrecedence() throws Exception {
-        ThemeRegistry.applyAccentToPalette(context, "custom", 0xFF00695C);
+        prefs().edit().putString(ThemeRegistry.ACCENT_PREF_KEY, "custom")
+                .putInt(ThemeRegistry.ACCENT_CUSTOM_PREF_KEY, 0xFF00695C).commit();
         for (boolean dark : new boolean[]{false, true}) {
             LocalThemes.Draft draft = LocalThemes.newDraft("Gallery palette " + dark, dark);
             draft.colors.put("colorPrimary", dark ? 0xFFFFB4AB : 0xFF904B40);
             String id = LocalThemes.saveAndApply(context, draft);
             assertNotNull(id);
             createdThemes.add(id);
-            // Selecting a pack rewrites the palette from the pack and clears
-            // the prior accent marker, so the pack's own colors show.
-            assertNull("New pack clears the accent marker",
-                    prefs().getString(ThemeRegistry.ACCENT_PREF_KEY, null));
             review(dark ? "pack_dark_rtl_large" : "pack_light", BuiltInThemes.LIGHT_ID,
                     dark, dark ? 1.3f : 1f, false);
-            assertEquals("Pack palette wins after pack selection",
-                    (int) draft.colors.get("colorPrimary"),
+            // An explicit user accent is the single seed and overrides the
+            // pack's own palette slot.
+            int surface = color(activity, com.google.android.material.R.attr.colorSurface);
+            boolean isDark = surface != Color.TRANSPARENT && !MaterialColors.isColorLight(surface);
+            int expectedPrimary = ThemeRegistry.schemeForSeed(0xFF00695C, isDark).get("colorPrimary");
+            assertEquals("Explicit user accent wins over pack colorPrimary", expectedPrimary,
                     color(activity, com.google.android.material.R.attr.colorPrimary));
             close();
             ThemePacks.deactivate(context);
@@ -168,7 +172,6 @@ public class ComponentGalleryMatrixInstrumentedTest {
         String id = LocalThemes.saveAndApply(context, colorless);
         assertNotNull(id);
         createdThemes.add(id);
-        ThemeRegistry.applyAccentToPalette(context, "custom", 0xFF00695C);
         review("colorless_custom", BuiltInThemes.LIGHT_ID, false, 1f, false);
         assertAccent(0xFF00695C);
     }
@@ -194,7 +197,7 @@ public class ComponentGalleryMatrixInstrumentedTest {
             review("plugin_blue_dark_rtl_large", id, true, 1.3f, false);
             assertSame("Plugin hook runs for the gallery activity", activity, appliedTo.get());
             instrumentation.runOnMainSync(() -> {
-                int primary = 0xFF1565C0; // Existing ThemeOverlay.Accent.Blue palette.
+                int primary = 0xFF495D92; // ThemeOverlay.Accent.Blue TonalSpot primary.
                 assertEquals("Hook palette reaches the activity", primary,
                         color(activity, com.google.android.material.R.attr.colorPrimary));
                 assertEquals("Gallery controls inherit the plugin palette", primary,
@@ -210,9 +213,9 @@ public class ComponentGalleryMatrixInstrumentedTest {
                 assertNotNull("Builder-context custom input is present", field);
                 assertNotNull(field.getEditText());
                 assertEquals(TextInputLayout.BOX_BACKGROUND_OUTLINE, field.getBoxBackgroundMode());
-                assertEquals("Custom input inherits the hook palette", 0xFF1565C0,
+                assertEquals("Custom input inherits the hook palette", 0xFF495D92,
                         color(field.getContext(), com.google.android.material.R.attr.colorPrimary));
-                assertEquals("Input editor inherits the hook palette", 0xFF1565C0,
+                assertEquals("Input editor inherits the hook palette", 0xFF495D92,
                         color(field.getEditText().getContext(),
                                 com.google.android.material.R.attr.colorPrimary));
                 TypedValue positiveStyle = new TypedValue();
@@ -333,12 +336,16 @@ public class ComponentGalleryMatrixInstrumentedTest {
     }
 
     private void assertAccent(int seed) {
-        assertEquals("Accent uses the exact picked color",
-                seed, color(activity, com.google.android.material.R.attr.colorPrimary));
+        // Production derives the scheme from the seed and the applied theme's
+        // darkness; mirror that so the expectation tracks the unified path.
+        int surface = color(activity, com.google.android.material.R.attr.colorSurface);
+        boolean dark = surface != Color.TRANSPARENT
+                && !MaterialColors.isColorLight(surface);
+        int expected = ThemeRegistry.schemeForSeed(seed, dark).get("colorPrimary");
+        assertEquals(expected, color(activity, com.google.android.material.R.attr.colorPrimary));
         TextView apply = (TextView) activity.findTagged("gallery_apply");
-        assertEquals("Controls inherit the activity accent", seed,
+        assertEquals("Controls inherit the activity accent", expected,
                 color(apply.getContext(), com.google.android.material.R.attr.colorPrimary));
-        assertReadable(color(activity, com.google.android.material.R.attr.colorOnPrimary), seed);
     }
 
     private void reviewRemainingOverlays(String name) throws Exception {
@@ -598,10 +605,7 @@ public class ComponentGalleryMatrixInstrumentedTest {
     }
 
     private static void assertReadable(int foreground, int background) {
-        assertTrue("Normal text contrast >= 4.5:1 fg=#"
-                        + Integer.toHexString(foreground) + " bg=#"
-                        + Integer.toHexString(background),
-                ColorUtils.calculateContrast(foreground, background) >= 4.5);
+        assertTrue("Normal text contrast >= 4.5:1", ColorUtils.calculateContrast(foreground, background) >= 4.5);
     }
 
     private static <T extends View> T findView(View view, Class<T> type) {

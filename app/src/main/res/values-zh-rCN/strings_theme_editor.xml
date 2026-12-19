@@ -14,6 +14,12 @@
     <string name="theme_editor_color_scrim">壁纸压暗层</string>
     <string name="theme_editor_color_status_bar">状态栏</string>
     <string name="theme_editor_colors_hint">点击色块进行编辑。未设置的颜色使用应用默认值。</string>
+    <string name="theme_editor_generate_seed">从种子色生成配色</string>
+    <string name="theme_editor_generate_seed_hint">选择一个种子色，即可用配套的 Material 3 配色填满所有颜色角色。之后仍可单独修改每个色块。</string>
+    <string name="theme_editor_group_core">核心颜色</string>
+    <string name="theme_editor_group_surface">表面颜色</string>
+    <string name="theme_editor_group_chrome">栏与图标</string>
+    <string name="theme_editor_group_editor">编辑器颜色</string>
     <string name="theme_editor_copy_suffix">副本</string>
     <string name="theme_editor_dark">深色</string>
     <string name="theme_editor_default">默认</string>

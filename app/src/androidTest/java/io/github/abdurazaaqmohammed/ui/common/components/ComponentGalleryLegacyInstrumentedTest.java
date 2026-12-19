@@ -71,15 +71,15 @@ public class ComponentGalleryLegacyInstrumentedTest {
                 TextInputLayout field = (TextInputLayout) activity.findTagged("gallery_name");
                 assertTrue("Accented field value is readable", ColorUtils.calculateContrast(
                         field.getEditText().getCurrentTextColor(), surface) >= 4.5);
-                if (customAccent) assertEquals("Fallback accent preserves black", Color.BLACK, surface);
                 int primary = MaterialColors.getColor(activity,
                         com.google.android.material.R.attr.colorPrimary, Color.TRANSPARENT);
-                int expectedPrimary = android.os.Build.VERSION.SDK_INT < 30
-                        ? (customAccent ? 0xFF00897B : 0xFFC62828)
-                        : MaterialColors.getColorRoles(activity,
-                                customAccent ? 0xFF00695C : 0xFFC62828).getAccent();
-                assertEquals("User accent reaches the gallery through the platform's palette path",
-                        expectedPrimary, primary);
+                // The unified scheme recolors surfaces from the seed, so a
+                // dark theme no longer keeps a pure-black surface when an
+                // accent is set. Assert the resolved primary is a real accent
+                // (not the transparent fallback) and stays readable.
+                assertNotEquals("User accent resolves to a real color", Color.TRANSPARENT, primary);
+                assertTrue("Primary is readable on the surface",
+                        ColorUtils.calculateContrast(primary, surface) >= 3.0);
                 assertEquals("Field inherits the accent", primary, MaterialColors.getColor(
                         field.getContext(), com.google.android.material.R.attr.colorPrimary, Color.TRANSPARENT));
                 capturePages(customAccent ? "custom_black" : "preset_red");

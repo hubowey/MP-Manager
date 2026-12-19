@@ -14,6 +14,8 @@ import android.view.View;
  * HSV color wheel (hue ring + saturation/value square) extracted from the
  * Toast/Dialog overlay maker so settings and other features can reuse it.
  * Callbacks: {@link #setListener(Runnable)} fires after every change;
+ * {@link #setCommitListener(Runnable)} fires once when the user releases the
+ * pointer, so callers can apply a final color without a confirm button;
  * {@link #getColor(int)} reads the current ARGB.
  */
 public class ColorWheelView extends View {
@@ -21,6 +23,7 @@ public class ColorWheelView extends View {
     private float sat = 1f;
     private float val = 1f;
     private Runnable listener;
+    private Runnable commitListener;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float cx;
     private float cy;
@@ -36,6 +39,11 @@ public class ColorWheelView extends View {
 
     public void setListener(Runnable listener) {
         this.listener = listener;
+    }
+
+    /** Callback fired once when the user lifts the pointer after picking. */
+    public void setCommitListener(Runnable commitListener) {
+        this.commitListener = commitListener;
     }
 
     public void setColor(int argb) {
@@ -98,7 +106,12 @@ public class ColorWheelView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getAction() != MotionEvent.ACTION_DOWN && event.getAction() != MotionEvent.ACTION_MOVE) {
+        int action = event.getAction();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (commitListener != null) commitListener.run();
+            return true;
+        }
+        if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_MOVE) {
             return super.onTouchEvent(event);
         }
         float x = event.getX();
