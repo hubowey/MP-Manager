@@ -231,8 +231,13 @@ public final class ThemeDialogs {
                         .apply();
             } catch (Exception ignored) {
             }
-            ThemeRegistry.reload(context);
+            // Dismiss before reload: reload() triggers Activity recreation,
+            // which tears the dialog down to DESTROYED. Dismissing after that
+            // performs an invalid lifecycle transition (CREATED -> DESTROYED)
+            // and crashes. Close the dialog while it is still in a valid
+            // state, then let the theme reload recreate the Activity.
             if (dialogRef[0] != null && dialogRef[0].isShowing()) dialogRef[0].dismiss();
+            ThemeRegistry.reload(context);
         };
         Runnable sync = () -> {
             int color = wheel.getColor(255);
