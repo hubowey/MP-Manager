@@ -3,6 +3,8 @@ package io.github.abdurazaaqmohammed.plugins.themes;
 import android.content.Context;
 import android.net.Uri;
 
+import io.github.abdurazaaqmohammed.ui.common.theme.ThemeRegistry;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -697,66 +699,18 @@ public final class LocalThemes {
         return file == null ? null : file.getName();
     }
 
-    /** Light/dark starter palette (Material baseline, host tokens only). */
+    /** Light/dark starter palette. The complete standard M3 role table comes
+     *  from the single TonalSpot generator shared with the accent path, so a
+     *  fresh theme is fully aligned with the slots Material can override.
+     *  App-only chrome tokens that M3 does not define are added on top. */
     static Map<String, Integer> presetColors(boolean dark) {
-        Map<String, Integer> c = new LinkedHashMap<>();
-        if (dark) {
-            c.put("colorPrimary", 0xFFB69DFF);
-            c.put("colorOnPrimary", 0xFF1B1044);
-            c.put("colorPrimaryContainer", 0xFF32275B);
-            c.put("colorOnPrimaryContainer", 0xFFE7DEFF);
-            c.put("colorSecondary", 0xFFCBC2DB);
-            c.put("colorOnSecondary", 0xFF332D41);
-            c.put("colorSecondaryContainer", 0xFF4A4458);
-            c.put("colorOnSecondaryContainer", 0xFFE8DEF8);
-            c.put("colorTertiary", 0xFFE8BDD9);
-            c.put("colorOnTertiary", 0xFF342941);
-            c.put("colorTertiaryContainer", 0xFF4B3F58);
-            c.put("colorOnTertiaryContainer", 0xFFFDD8FA);
-            c.put("colorSurface", 0xFF1C1B1F);
-            c.put("colorOnSurface", 0xFFE6E1E5);
-            c.put("colorSurfaceVariant", 0xFF49454F);
-            c.put("colorOnSurfaceVariant", 0xFFCAC4D0);
-            c.put("colorOutline", 0xFF938F99);
-            c.put("colorSurfaceContainerLowest", 0xFF0F0E13);
-            c.put("colorSurfaceContainerLow", 0xFF1C1B1F);
-            c.put("colorSurfaceContainer", 0xFF201F23);
-            c.put("colorSurfaceContainerHigh", 0xFF2B2930);
-            c.put("colorSurfaceContainerHighest", 0xFF36343B);
-            c.put("nav_bar", 0xFF1C1B1F);
-            c.put("status_bar", 0xFF1C1B1F);
-            c.put("list_highlight", 0x1428627E);
-            c.put("folder_icon_bg", 0x33FFD8A8);
-            c.put("file_icon_bg", 0x33B69DFF);
-        } else {
-            c.put("colorPrimary", 0xFF6750A4);
-            c.put("colorOnPrimary", 0xFFFFFFFF);
-            c.put("colorPrimaryContainer", 0xFFEADDFF);
-            c.put("colorOnPrimaryContainer", 0xFF21005D);
-            c.put("colorSecondary", 0xFF625B71);
-            c.put("colorOnSecondary", 0xFFFFFFFF);
-            c.put("colorSecondaryContainer", 0xFFE8DEF8);
-            c.put("colorOnSecondaryContainer", 0xFF1D192B);
-            c.put("colorTertiary", 0xFF7D5260);
-            c.put("colorOnTertiary", 0xFFFFFFFF);
-            c.put("colorTertiaryContainer", 0xFFFFD8E4);
-            c.put("colorOnTertiaryContainer", 0xFF31111D);
-            c.put("colorSurface", 0xFFFEF7FF);
-            c.put("colorOnSurface", 0xFF1D1B20);
-            c.put("colorSurfaceVariant", 0xFFE7E0EC);
-            c.put("colorOnSurfaceVariant", 0xFF49454F);
-            c.put("colorOutline", 0xFF79747E);
-            c.put("colorSurfaceContainerLowest", 0xFFFFFFFF);
-            c.put("colorSurfaceContainerLow", 0xFFF7F2FA);
-            c.put("colorSurfaceContainer", 0xFFF3EDF7);
-            c.put("colorSurfaceContainerHigh", 0xFFECE6F0);
-            c.put("colorSurfaceContainerHighest", 0xFFE6E0E9);
-            c.put("nav_bar", 0xFFF7F2FA);
-            c.put("status_bar", 0xFFF7F2FA);
-            c.put("list_highlight", 0x1428627E);
-            c.put("folder_icon_bg", 0x33FFB74D);
-            c.put("file_icon_bg", 0x336750A4);
-        }
+        Map<String, Integer> c = new LinkedHashMap<>(
+                ThemeRegistry.schemeForSeed(0xFF6750A4, dark));
+        int surface = c.containsKey("colorSurface")
+                ? c.get("colorSurface") : (dark ? 0xFF141218 : 0xFFFDF7FF);
+        c.put("nav_bar", surface);
+        c.put("status_bar", surface);
+        c.put("wallpaper_scrim", 0x66000000);
         return c;
     }
 
