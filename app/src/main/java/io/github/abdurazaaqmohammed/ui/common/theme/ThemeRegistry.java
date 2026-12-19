@@ -33,8 +33,11 @@ import androidx.preference.PreferenceManager;
 
 import io.github.abdurazaaqmohammed.MPManager.R;
 
-import com.google.android.material.color.ColorRoles;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.color.utilities.DynamicScheme;
+import com.google.android.material.color.utilities.Hct;
+import com.google.android.material.color.utilities.MaterialDynamicColors;
+import com.google.android.material.color.utilities.SchemeTonalSpot;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -659,25 +662,87 @@ public final class ThemeRegistry {
         return pack == null ? null : pack.accent;
     }
 
-    /** Accent roles from a seed. Primary/secondary use the exact picked color
-     *  so the swatch shown is the color applied in both light and dark themes;
-     *  Material's getAccent() would shift red toward orange at tone 80 in
-     *  dark mode. Containers keep the generated tonal variants, and on-colors
-     *  are chosen from the seed's own luminance so text stays readable. */
+    /** Accent roles from a seed. Delegates to the one M3 scheme so a picked
+     *  accent recolors every themed surface, not just nine slots. The scheme
+     *  is tonal (TonalSpot): primary, secondary and tertiary are distinct hues
+     *  at tone-correct lightness, with matching on/container roles. */
     private static Map<String, Integer> accentRoles(int argb, boolean isLight) {
-        ColorRoles roles = MaterialColors.getColorRoles(argb, isLight);
-        int on = contrastingOnColor(argb);
-        Map<String, Integer> colors = new HashMap<>();
-        colors.put("colorPrimary", argb);
-        colors.put("colorOnPrimary", on);
-        colors.put("colorPrimaryContainer", roles.getAccentContainer());
-        colors.put("colorOnPrimaryContainer", roles.getOnAccentContainer());
-        colors.put("colorSecondary", argb);
-        colors.put("colorOnSecondary", on);
-        colors.put("colorSecondaryContainer", roles.getAccentContainer());
-        colors.put("colorOnSecondaryContainer", roles.getOnAccentContainer());
-        colors.put("colorAccent", argb);
-        return colors;
+        return schemeForSeed(argb, !isLight);
+    }
+
+    /**
+     * Builds the complete Material 3 color scheme from a single seed using the
+     * platform's TonalSpot scheme. Every role Material can override is emitted
+     * here: primary/secondary/tertiary and their on/container/fixed roles,
+     * error, the full surface and outline family, inverse and control colors.
+     * All roles share one seed, so this is the one source of truth used by both
+     * a user-picked accent and a freshly created theme. Returns an empty map
+     * only when the color utilities cannot build a scheme.
+     */
+    public static Map<String, Integer> schemeForSeed(int seedArgb, boolean dark) {
+        Map<String, Integer> roles = new LinkedHashMap<>();
+        try {
+            Hct source = Hct.fromInt(seedArgb);
+            DynamicScheme scheme = new SchemeTonalSpot(source, dark, 0.0);
+            MaterialDynamicColors d = new MaterialDynamicColors();
+            roles.put("colorPrimary", d.primary().getArgb(scheme));
+            roles.put("colorOnPrimary", d.onPrimary().getArgb(scheme));
+            roles.put("colorPrimaryContainer", d.primaryContainer().getArgb(scheme));
+            roles.put("colorOnPrimaryContainer", d.onPrimaryContainer().getArgb(scheme));
+            roles.put("colorSecondary", d.secondary().getArgb(scheme));
+            roles.put("colorOnSecondary", d.onSecondary().getArgb(scheme));
+            roles.put("colorSecondaryContainer", d.secondaryContainer().getArgb(scheme));
+            roles.put("colorOnSecondaryContainer", d.onSecondaryContainer().getArgb(scheme));
+            roles.put("colorTertiary", d.tertiary().getArgb(scheme));
+            roles.put("colorOnTertiary", d.onTertiary().getArgb(scheme));
+            roles.put("colorTertiaryContainer", d.tertiaryContainer().getArgb(scheme));
+            roles.put("colorOnTertiaryContainer", d.onTertiaryContainer().getArgb(scheme));
+            roles.put("colorError", d.error().getArgb(scheme));
+            roles.put("colorOnError", d.onError().getArgb(scheme));
+            roles.put("colorErrorContainer", d.errorContainer().getArgb(scheme));
+            roles.put("colorOnErrorContainer", d.onErrorContainer().getArgb(scheme));
+            roles.put("colorSurface", d.surface().getArgb(scheme));
+            roles.put("colorOnSurface", d.onSurface().getArgb(scheme));
+            roles.put("colorSurfaceVariant", d.surfaceVariant().getArgb(scheme));
+            roles.put("colorOnSurfaceVariant", d.onSurfaceVariant().getArgb(scheme));
+            roles.put("colorSurfaceContainerLowest", d.surfaceContainerLowest().getArgb(scheme));
+            roles.put("colorSurfaceContainerLow", d.surfaceContainerLow().getArgb(scheme));
+            roles.put("colorSurfaceContainer", d.surfaceContainer().getArgb(scheme));
+            roles.put("colorSurfaceContainerHigh", d.surfaceContainerHigh().getArgb(scheme));
+            roles.put("colorSurfaceContainerHighest", d.surfaceContainerHighest().getArgb(scheme));
+            roles.put("colorSurfaceDim", d.surfaceDim().getArgb(scheme));
+            roles.put("colorSurfaceBright", d.surfaceBright().getArgb(scheme));
+            roles.put("colorSurfaceInverse", d.inverseSurface().getArgb(scheme));
+            roles.put("colorOnSurfaceInverse", d.inverseOnSurface().getArgb(scheme));
+            roles.put("colorPrimaryInverse", d.inversePrimary().getArgb(scheme));
+            roles.put("colorOutline", d.outline().getArgb(scheme));
+            roles.put("colorOutlineVariant", d.outlineVariant().getArgb(scheme));
+            roles.put("colorPrimaryFixed", d.primaryFixed().getArgb(scheme));
+            roles.put("colorPrimaryFixedDim", d.primaryFixedDim().getArgb(scheme));
+            roles.put("colorOnPrimaryFixed", d.onPrimaryFixed().getArgb(scheme));
+            roles.put("colorOnPrimaryFixedVariant", d.onPrimaryFixedVariant().getArgb(scheme));
+            roles.put("colorSecondaryFixed", d.secondaryFixed().getArgb(scheme));
+            roles.put("colorSecondaryFixedDim", d.secondaryFixedDim().getArgb(scheme));
+            roles.put("colorOnSecondaryFixed", d.onSecondaryFixed().getArgb(scheme));
+            roles.put("colorOnSecondaryFixedVariant", d.onSecondaryFixedVariant().getArgb(scheme));
+            roles.put("colorTertiaryFixed", d.tertiaryFixed().getArgb(scheme));
+            roles.put("colorTertiaryFixedDim", d.tertiaryFixedDim().getArgb(scheme));
+            roles.put("colorOnTertiaryFixed", d.onTertiaryFixed().getArgb(scheme));
+            roles.put("colorOnTertiaryFixedVariant", d.onTertiaryFixedVariant().getArgb(scheme));
+            roles.put("colorControlActivated", d.controlActivated().getArgb(scheme));
+            roles.put("colorAccent", d.primary().getArgb(scheme));
+            // App-only tint tokens are derived from the same seed's low-chroma
+            // container roles so icons and highlights follow the accent without
+            // becoming a flat wash of the picked color.
+            roles.put("file_icon_bg", d.secondaryContainer().getArgb(scheme));
+            roles.put("folder_icon_bg", d.tertiaryContainer().getArgb(scheme));
+            int primary = d.primary().getArgb(scheme);
+            roles.put("list_highlight", Color.argb(0x14, Color.red(primary),
+                    Color.green(primary), Color.blue(primary)));
+        } catch (RuntimeException ignored) {
+            roles.clear();
+        }
+        return roles;
     }
 
     /** Black or white for readable text on an exact seed color. */
@@ -725,9 +790,16 @@ public final class ThemeRegistry {
         return color == null ? fallback : color;
     }
 
-    /** Returns the pack-supplied color token, or {@code null} when no active pack defines it. */
+    /** Returns the pack-supplied color token, or {@code null} when no active pack defines it.
+     *  When the user picked an explicit accent, app tint tokens are read from the
+     *  effective palette first so they follow the same seed as the rest of the
+     *  scheme instead of staying at the theme pack's default color. */
     public static Integer packColorOrNull(Context context, String token) {
         if (context == null) return null;
+        if (resolveUserAccent(context) != 0) {
+            Integer accented = effectivePalette(context).get(token);
+            if (accented != null) return accented;
+        }
         ThemePacks.Snapshot pack = ThemePacks.active(context);
         return pack == null ? null : pack.colors.get(token);
     }
