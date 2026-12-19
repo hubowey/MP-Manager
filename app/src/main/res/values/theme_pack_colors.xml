@@ -139,4 +139,57 @@
         <item name="colorAccent">@color/theme_pack_accent</item>
         <item name="android:colorAccent">@color/theme_pack_accent</item>
     </style>
+    <!-- Fixed tone roles: constant across light/dark, from the same M3 scheme. -->
+    <color name="theme_pack_primary_fixed">#EADDFF</color>
+    <style name="ThemePackPrimaryFixed">
+        <item name="colorPrimaryFixed">@color/theme_pack_primary_fixed</item>
+    </style>
+    <color name="theme_pack_primary_fixed_dim">#6750A4</color>
+    <style name="ThemePackPrimaryFixedDim">
+        <item name="colorPrimaryFixedDim">@color/theme_pack_primary_fixed_dim</item>
+    </style>
+    <color name="theme_pack_on_primary_fixed">#21005D</color>
+    <style name="ThemePackOnPrimaryFixed">
+        <item name="colorOnPrimaryFixed">@color/theme_pack_on_primary_fixed</item>
+    </style>
+    <color name="theme_pack_on_primary_fixed_variant">#4F378B</color>
+    <style name="ThemePackOnPrimaryFixedVariant">
+        <item name="colorOnPrimaryFixedVariant">@color/theme_pack_on_primary_fixed_variant</item>
+    </style>
+    <color name="theme_pack_secondary_fixed">#E8DEF8</color>
+    <style name="ThemePackSecondaryFixed">
+        <item name="colorSecondaryFixed">@color/theme_pack_secondary_fixed</item>
+    </style>
+    <color name="theme_pack_secondary_fixed_dim">#4A4458</color>
+    <style name="ThemePackSecondaryFixedDim">
+        <item name="colorSecondaryFixedDim">@color/theme_pack_secondary_fixed_dim</item>
+    </style>
+    <color name="theme_pack_on_secondary_fixed">#1D192B</color>
+    <style name="ThemePackOnSecondaryFixed">
+        <item name="colorOnSecondaryFixed">@color/theme_pack_on_secondary_fixed</item>
+    </style>
+    <color name="theme_pack_on_secondary_fixed_variant">#65558F</color>
+    <style name="ThemePackOnSecondaryFixedVariant">
+        <item name="colorOnSecondaryFixedVariant">@color/theme_pack_on_secondary_fixed_variant</item>
+    </style>
+    <color name="theme_pack_tertiary_fixed">#FFD8E4</color>
+    <style name="ThemePackTertiaryFixed">
+        <item name="colorTertiaryFixed">@color/theme_pack_tertiary_fixed</item>
+    </style>
+    <color name="theme_pack_tertiary_fixed_dim">#633B48</color>
+    <style name="ThemePackTertiaryFixedDim">
+        <item name="colorTertiaryFixedDim">@color/theme_pack_tertiary_fixed_dim</item>
+    </style>
+    <color name="theme_pack_on_tertiary_fixed">#31111D</color>
+    <style name="ThemePackOnTertiaryFixed">
+        <item name="colorOnTertiaryFixed">@color/theme_pack_on_tertiary_fixed</item>
+    </style>
+    <color name="theme_pack_on_tertiary_fixed_variant">#7D5260</color>
+    <style name="ThemePackOnTertiaryFixedVariant">
+        <item name="colorOnTertiaryFixedVariant">@color/theme_pack_on_tertiary_fixed_variant</item>
+    </style>
+    <color name="theme_pack_control_activated">#6750A4</color>
+    <style name="ThemePackControlActivated">
+        <item name="colorControlActivated">@color/theme_pack_control_activated</item>
+    </style>
 </resources>
