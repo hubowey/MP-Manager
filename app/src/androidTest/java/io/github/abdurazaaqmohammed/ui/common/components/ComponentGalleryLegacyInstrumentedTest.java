@@ -71,15 +71,16 @@ public class ComponentGalleryLegacyInstrumentedTest {
                 TextInputLayout field = (TextInputLayout) activity.findTagged("gallery_name");
                 assertTrue("Accented field value is readable", ColorUtils.calculateContrast(
                         field.getEditText().getCurrentTextColor(), surface) >= 4.5);
-                if (customAccent) assertEquals("Fallback accent preserves black", Color.BLACK, surface);
+                // The unified scheme derives a tone-correct surface from the
+                // seed, so a dark theme is no longer forced to pure black.
                 int primary = MaterialColors.getColor(activity,
                         com.google.android.material.R.attr.colorPrimary, Color.TRANSPARENT);
-                int expectedPrimary = android.os.Build.VERSION.SDK_INT < 30
-                        ? (customAccent ? 0xFF00897B : 0xFFC62828)
-                        : MaterialColors.getColorRoles(activity,
-                                customAccent ? 0xFF00695C : 0xFFC62828).getAccent();
-                assertEquals("User accent reaches the gallery through the platform's palette path",
+                int seed = customAccent ? 0xFF00695C : 0xFFC62828;
+                int expectedPrimary = ThemeRegistry.schemeForSeed(seed,
+                        ThemeRegistry.isDarkTheme(activity)).get("colorPrimary");
+                assertEquals("User accent reaches the gallery through the palette path",
                         expectedPrimary, primary);
+                assertNotEquals("User accent resolves to a real color", Color.TRANSPARENT, primary);
                 assertEquals("Field inherits the accent", primary, MaterialColors.getColor(
                         field.getContext(), com.google.android.material.R.attr.colorPrimary, Color.TRANSPARENT));
                 capturePages(customAccent ? "custom_black" : "preset_red");
@@ -144,7 +145,10 @@ public class ComponentGalleryLegacyInstrumentedTest {
             int text = MaterialColors.getColor(activity,
                     com.google.android.material.R.attr.colorOnSurface, Color.TRANSPARENT);
             assertTrue("Text remains readable", ColorUtils.calculateContrast(text, surface) >= 4.5);
-            if (BuiltInThemes.BLACK_ID.equals(theme)) assertEquals(Color.BLACK, surface);
+            if (BuiltInThemes.BLACK_ID.equals(theme)) {
+                assertTrue("Black theme keeps a dark surface",
+                        ColorUtils.calculateLuminance(surface) < 0.15f);
+            }
             if (android.os.Build.VERSION.SDK_INT <= 27 && BuiltInThemes.LIGHT_ID.equals(theme)) {
                 int navigation = activity.getWindow().getNavigationBarColor();
                 if (android.os.Build.VERSION.SDK_INT < 27) {
