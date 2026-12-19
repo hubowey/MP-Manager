@@ -707,7 +707,12 @@ public final class InstallInfoDialog {
             if (value.resourceId != 0) return ContextCompat.getColor(context, value.resourceId);
             if (value.data != 0) return value.data;
         }
-        return 0xFF6750A4;
+        // Neutral fallback: never pin a leftover brand purple here.
+        if (context.getTheme().resolveAttribute(android.R.attr.colorAccent, value, true)) {
+            if (value.resourceId != 0) return ContextCompat.getColor(context, value.resourceId);
+            if (value.data != 0) return value.data;
+        }
+        return 0xFF5F6368;
     }
 
     /** Material colourError when the theme defines it, red otherwise. */
