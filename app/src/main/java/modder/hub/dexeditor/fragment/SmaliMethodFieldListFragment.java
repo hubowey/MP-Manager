@@ -676,6 +676,33 @@ public class SmaliMethodFieldListFragment extends DialogFragment {
         }, 200L);
     }
 
+    // Generate and display a class level call graph: one node per method, edges for in-class calls
+    public void classCallGraph() {
+        final Activity activity = getActivity();
+        if (activity == null || activity.isFinishing()) return;
+
+        if (activity instanceof DexEditorActivity dexActivity) {
+            String cleanedClassName = SmaliHelper.smali2OnlySlash(fullClassName);
+            String graphTitle = activity.getString(R.string.class_call_graph);
+
+            // Reuse an already open class graph instead of regenerating it
+            for (int i = 0; i < dexActivity.tabs.size(); i++) {
+                DexEditorActivity.EditorTab tab = dexActivity.tabs.get(i);
+                if (cleanedClassName.equals(tab.className) && graphTitle.equals(tab.title) && tab.type == 2) {
+                    dexActivity.showEditor(i);
+                    dismiss();
+                    return;
+                }
+            }
+        }
+
+        dismiss(); // Close dialog fragment
+        AppExecutors.mainHandler().postDelayed(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            AppExecutors.io().execute(new ClassCallGraphTask(activity)); // Start the class graph generation task
+        }, 200L);
+    }
+
     // Helper method to get the text before a specific delimiter
     public String _getTextBefore(String text, String delimiter) {
         int index = text.indexOf(delimiter);
@@ -1361,6 +1388,7 @@ public class SmaliMethodFieldListFragment extends DialogFragment {
                     }
                     if (navPrefs.getBoolean("nav_method_view_flowchart", true)) {
                         menu.add(7, 7, 7, R.string.view_flowchart);       // Show method flowchart
+                        menu.add(36, 36, 36, R.string.class_call_graph);  // Class level call graph of the whole class
                     }
                     if (navPrefs.getBoolean("nav_method_smali_to_java", true)) {
                         menu.add(8, 8, 8, R.string.smali_to_java).setEnabled(Build.VERSION.SDK_INT > 23);        // Convert smali to Java
@@ -1420,6 +1448,10 @@ public class SmaliMethodFieldListFragment extends DialogFragment {
 
                             case 7:  // View flowchart
                                 methodFlowChart(Objects.requireNonNull(methodOrFieldInfo.get(position).get("MethodOrFieldName")).toString());
+                                return true;
+
+                            case 36:  // Class level call graph
+                                classCallGraph();
                                 return true;
 
                             case 8:  // Smali to Java
@@ -1576,6 +1608,66 @@ public class SmaliMethodFieldListFragment extends DialogFragment {
                             String subtitle = "(" + _getTextAfter(methodName, "(");
                             ((DexEditorActivity) activity).addTab(cleanedClassName, title, subtitle, dotDiagram, 2);
                         }
+                    }
+                });
+            } catch (final Exception e) {
+                if (pd.isCancelling() || Thread.currentThread().isInterrupted()) return;
+                AppExecutors.runOnUiIfAlive(activity, () -> showExceptionDlg(activity, e));
+            } finally {
+                workerRef.set(null);
+                Thread.interrupted();
+                pd.onFinished();
+                pd.dismiss();
+            }
+        }
+    }
+
+    // Task to build the class level call graph of the whole smali class
+    private class ClassCallGraphTask implements Runnable {
+        private final Activity activity;
+
+        public ClassCallGraphTask(Activity activity) {
+            this.activity = activity;
+        }
+
+        @Override
+        public void run() {
+            final java.util.concurrent.atomic.AtomicReference<Thread> workerRef =
+                    new java.util.concurrent.atomic.AtomicReference<>(Thread.currentThread());
+            final ProgressManager pd = new ProgressManager(activity, true)
+                    .setOperation(R.string.generating_flowchart)
+                    .setText(activity.getString(R.string.generating_flowchart))
+                    .setCancellable(true)
+                    .setHideable(false)
+                    .onCancel(() -> {
+                        Thread t = workerRef.get();
+                        if (t != null) t.interrupt();
+                    })
+                    .show();
+
+            try {
+                // null means "parse every method of the class", which the graph needs
+                DrawFlowDiagram drawFlowDiagram = new DrawFlowDiagram(smaliFilePath, null);
+                drawFlowDiagram.parse(); // parse only: no per-method diagram is shown here
+                if (pd.isCancelling() || Thread.currentThread().isInterrupted()) return;
+
+                final String dotDiagram = drawFlowDiagram.drawClassCallGraph();
+                if (dotDiagram == null) {
+                    AppExecutors.runOnUiIfAlive(activity, () -> {
+                        if (pd.isCancelling()) return;
+                        showExceptionDlg(activity, new Exception(activity.getString(R.string.class_call_graph_empty)));
+                    });
+                    return;
+                }
+
+                AppExecutors.runOnUiIfAlive(activity, () -> {
+                    if (pd.isCancelling()) return;
+                    if (activity instanceof DexEditorActivity) {
+                        String cleanedClassName = SmaliHelper.smali2OnlySlash(fullClassName);
+                        ((DexEditorActivity) activity).addTab(cleanedClassName,
+                                activity.getString(R.string.class_call_graph),
+                                SmaliHelper.extractSimpleName(fullClassName),
+                                dotDiagram, 2);
                     }
                 });
             } catch (final Exception e) {

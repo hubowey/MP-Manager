@@ -2179,6 +2179,8 @@ Strings are sent to the external service you configured.</string>
     <string name="copy_method_code">Copy method code</string>
     <string name="copy_method_invoke_code">Copy method invoke code</string>
     <string name="view_flowchart">View flowchart</string>
+    <string name="class_call_graph">Class call graph</string>
+    <string name="class_call_graph_empty">No methods found in this class to draw</string>
     <string name="smali_to_java">Smali to Java</string>
     <string name="ai_explanation">AI Explanation</string>
     <string name="clear_method">Clear method</string>

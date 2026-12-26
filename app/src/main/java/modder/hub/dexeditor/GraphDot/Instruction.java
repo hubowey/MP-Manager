@@ -84,6 +84,15 @@ public class Instruction {
         return result;
     }
 
+    /**
+     * Every registered child, forward jumps included. getChildrenAbove() only keeps
+     * jumps to earlier lines, which drops the target of a normal if- that continues
+     * further down the method.
+     */
+    public List<Instruction> getChildrenAll() {
+        return new ArrayList<>(children);
+    }
+
     public List<Instruction> getParentAbove() {
         List<Instruction> result = new ArrayList<>();
         for (Instruction parent : parents) {
