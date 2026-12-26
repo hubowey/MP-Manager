@@ -1797,6 +1797,16 @@ public class DexEditorActivity extends BaseActivity {
         }
     }
 
+    /**
+     * Scrolls the smali editor to a line reported by another view, such as a
+     * flowchart node. Reuses the search-result navigation so the jump waits for the
+     * editor to be laid out instead of scrolling against a stale layout.
+     */
+    public void jumpToSmaliLine(String className, int lineNumber) {
+        if (className == null || lineNumber <= 0) return;
+        openClassAtLine(className, lineNumber, null);
+    }
+
     /** Opens a class from search results and keeps the search origin stack. */
     public void openSearchResult(String className) {
         boolean previous = preserveSearchOrigins;

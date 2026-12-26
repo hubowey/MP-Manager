@@ -45,6 +45,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebSettings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.PopupMenu;
 
@@ -166,6 +167,9 @@ public class GraphFragment extends Fragment {
         webSettings.setUseWideViewPort(true);
         webSettings.setLoadWithOverviewMode(true);
         webSettings.setDomStorageEnabled(true);
+        // Taps on a rendered node report the smali line it was built from, so a
+        // tap can switch to that class and scroll to the line.
+        webView.addJavascriptInterface(new FlowchartBridge(this), "FlowchartBridge");
 
         String base64Dot = Base64.encodeToString(dotContent.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
 
@@ -195,6 +199,7 @@ public class GraphFragment extends Fragment {
                         + "        svg g.edge polygon { fill: #b0b0b0; stroke: #b0b0b0; }\n"
                         + "        svg g.cluster polygon { fill: #26262a; stroke: #6f6f74; }\n"
                         : "") +
+                "        svg g.node.tapped polygon, svg g.node.tapped ellipse, svg g.node.tapped path { stroke: #ff9800 !important; stroke-width: 2.5px; }\n" +
                 "        .error { color: red; font-family: monospace; padding: 20px; text-align: left; background: #ffebee; border: 1px solid #ffcdd2; }\n" +
                 "    </style>\n" +
                 "</head>\n" +
@@ -206,6 +211,24 @@ public class GraphFragment extends Fragment {
                 "            var base64Dot = '" + base64Dot + "';\n" +
                 "            var dot = decodeURIComponent(escape(window.atob(base64Dot)));\n" +
                 "            \n" +
+                "function bindNodeTaps(root) {\n" +
+                "    var nodes = root.querySelectorAll('g.node');\n" +
+                "    for (var i = 0; i < nodes.length; i++) {\n" +
+                "        (function(node) {\n" +
+                "            var titleEl = node.querySelector('title');\n" +
+                "            var match = titleEl ? /node_(\\d+)/.exec(titleEl.textContent) : null;\n" +
+                "            if (!match) { return; }\n" +
+                "            node.style.cursor = 'pointer';\n" +
+                "            node.addEventListener('click', function() {\n" +
+                "                var tapped = root.querySelectorAll('g.node.tapped');\n" +
+                "                for (var j = 0; j < tapped.length; j++) { tapped[j].classList.remove('tapped'); }\n" +
+                "                node.classList.add('tapped');\n" +
+                "                if (window.FlowchartBridge) { window.FlowchartBridge.openLine(match[1]); }\n" +
+                "            });\n" +
+                "        })(nodes[i]);\n" +
+                "    }\n" +
+                "}\n" +
+                "\n" +
                 "            function render() {\n" +
                 "                if (typeof Viz === 'undefined') {\n" +
                 "                    document.getElementById('graph').innerHTML = '<div class=\"error\">Error: Viz library not found in assets.</div>';\n" +
@@ -217,6 +240,7 @@ public class GraphFragment extends Fragment {
                 "                    var graphDiv = document.getElementById('graph');\n" +
                 "                    graphDiv.innerHTML = '';\n" +
                 "                    graphDiv.appendChild(svg);\n" +
+                "                    bindNodeTaps(graphDiv);\n" +
                 "                }).catch(function(err) {\n" +
                 "                    document.getElementById('graph').innerHTML = '<div class=\"error\">Viz Error: ' + err.message + '</div>';\n" +
                 "                });\n" +
@@ -243,6 +267,12 @@ public class GraphFragment extends Fragment {
         View exportButton = view.findViewById(R.id.graph_export);
         if (exportButton != null) {
             exportButton.setOnClickListener(v -> exportPng(webView));
+            // The PNG export is capped at 2400px, which is lossy for wide methods;
+            // a long press keeps the same diagram as a vector file instead.
+            exportButton.setOnLongClickListener(v -> {
+                exportSvg(webView);
+                return true;
+            });
         }
     }
 
@@ -300,6 +330,109 @@ public class GraphFragment extends Fragment {
             exportInFlight.set(false);
             MpFeedback.show(activity, activity.getString(
                     R.string.flowchart_export_failed, String.valueOf(e.getMessage())), null);
+        }
+    }
+
+    /**
+     * Saves the rendered diagram as SVG. The PNG path caps the long edge at
+     * {@link GraphImageExporter#MAX_LONG_EDGE}, which downsamples wide methods, so
+     * the vector is offered separately for zooming and printing.
+     */
+    private void exportSvg(WebView webView) {
+        Activity activity = getActivity();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (!exportInFlight.compareAndSet(false, true)) return;
+        try {
+            webView.evaluateJavascript(
+                    "(function(){var s=document.querySelector('#graph svg');"
+                            + "return s?s.outerHTML:'';})()",
+                    value -> {
+                        String svg = GraphImageExporter.unescapeJsonString(value);
+                        if (!svg.contains("<svg")) {
+                            exportInFlight.set(false);
+                            MpFeedback.show(activity,
+                                    activity.getString(R.string.flowchart_not_ready), null);
+                            return;
+                        }
+                        File cacheDir = new File(activity.getApplicationContext()
+                                .getCacheDir(), "flowcharts");
+                        AppExecutors.io().execute(() -> {
+                            try {
+                                if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) {
+                                    throw new IllegalStateException("cannot create " + cacheDir);
+                                }
+                                String pngName = GraphImageExporter.safeFileName(className, title);
+                                String svgName = pngName.endsWith(".png")
+                                        ? pngName.substring(0, pngName.length() - 4) + ".svg"
+                                        : pngName + ".svg";
+                                File out = new File(cacheDir, svgName);
+                                java.io.Writer writer = new java.io.OutputStreamWriter(
+                                        new java.io.FileOutputStream(out), StandardCharsets.UTF_8);
+                                try {
+                                    writer.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+                                    writer.write(svg);
+                                } finally {
+                                    writer.close();
+                                }
+                                final File shared = out;
+                                AppExecutors.runOnUiIfAlive(activity,
+                                        () -> shareSvg(activity, shared));
+                            } catch (Throwable e) {
+                                AppExecutors.runOnUiIfAlive(activity, () ->
+                                        MpFeedback.show(activity, activity.getString(
+                                                R.string.flowchart_export_failed,
+                                                String.valueOf(e.getMessage())), null));
+                            } finally {
+                                exportInFlight.set(false);
+                            }
+                        });
+                    });
+        } catch (Throwable e) {
+            exportInFlight.set(false);
+            MpFeedback.show(activity, activity.getString(
+                    R.string.flowchart_export_failed, String.valueOf(e.getMessage())), null);
+        }
+    }
+
+    private static void shareSvg(Activity activity, File file) {
+        Uri uri = FileProvider.getUriForFile(activity,
+                activity.getPackageName() + ".provider", file);
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("image/svg+xml")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        activity.startActivity(Intent.createChooser(send, activity.getString(R.string.share)));
+    }
+
+    /** Jumps to the smali line a tapped node stands for, if the host can do it. */
+    private void jumpToSmaliLine(String rawLine) {
+        if (rawLine == null) return;
+        int lineNumber;
+        try {
+            lineNumber = Integer.parseInt(rawLine.trim());
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (lineNumber <= 0) return;
+        Activity activity = getActivity();
+        if (!(activity instanceof DexEditorActivity)) return;
+        final int target = lineNumber;
+        activity.runOnUiThread(() -> ((DexEditorActivity) activity)
+                .jumpToSmaliLine(className, target));
+    }
+
+    /** Receives taps on flowchart nodes from the WebView. */
+    private static final class FlowchartBridge {
+        private final java.lang.ref.WeakReference<GraphFragment> fragmentRef;
+
+        FlowchartBridge(GraphFragment fragment) {
+            this.fragmentRef = new java.lang.ref.WeakReference<>(fragment);
+        }
+
+        @JavascriptInterface
+        public void openLine(String line) {
+            GraphFragment fragment = fragmentRef.get();
+            if (fragment != null) fragment.jumpToSmaliLine(line);
         }
     }
 
