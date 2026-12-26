@@ -126,7 +126,6 @@ public class DrawFlowDiagram {
 	}
 
 	public String drawMethodFlowDiagram(Method method) {
-		String methodName = method.getMethodName();
 		StringBuilder dotStr = new StringBuilder("digraph G{\n\tstart[label=\"start\"]\n");
 		for (int index = 0; index < method.getInstructions().size(); index++) {
 			Instruction ins = method.getInstructions().get(index);
@@ -138,25 +137,28 @@ public class DrawFlowDiagram {
 				dotStr.append(getDotStrForNode(ins));
 
 				String edgeColor = "black";
+				String edgeLabel = null;
 				String lastInsType = method.getInstructions().get(index - 1).getType();
 				if (lastInsType.equals(InstructionType.CON_JUMP)) {
+					// The instruction after a conditional jump is the not-taken branch.
 					edgeColor = "red";
+					edgeLabel = "false";
 				} else if (lastInsType.equals(InstructionType.GOTO) || lastInsType.equals(InstructionType.RETURN)) {
 					edgeColor = "white";
 				}
-				dotStr.append(getDotStrForEdge(method.getInstructions().get(index - 1).getLineNum(), ins.getLineNum(), edgeColor));
+				dotStr.append(getDotStrForEdge(method.getInstructions().get(index - 1).getLineNum(), ins.getLineNum(), edgeColor, edgeLabel));
 				for (Instruction child : ins.getChildrenAbove()) {
 					if (ins.getType().equals(InstructionType.CON_JUMP)) {
-						dotStr.append(getDotStrForEdge(ins.getLineNum(), child.getLineNum(), "green"));
+						dotStr.append(getDotStrForEdge(ins.getLineNum(), child.getLineNum(), "green", "true"));
 					} else if (ins.getType().equals(InstructionType.GOTO)) {
-						dotStr.append(getDotStrForEdge(ins.getLineNum(), child.getLineNum(), "orange"));
+						dotStr.append(getDotStrForEdge(ins.getLineNum(), child.getLineNum(), "orange", "goto"));
 					}
 				}
 				for (Instruction parent : ins.getParentAbove()) {
 					if (parent.getType().equals(InstructionType.CON_JUMP)) {
-						dotStr.append(getDotStrForEdge(parent.getLineNum(), ins.getLineNum(), "green"));
+						dotStr.append(getDotStrForEdge(parent.getLineNum(), ins.getLineNum(), "green", "true"));
 					} else if (parent.getType().equals(InstructionType.GOTO)) {
-						dotStr.append(getDotStrForEdge(parent.getLineNum(), ins.getLineNum(), "orange"));
+						dotStr.append(getDotStrForEdge(parent.getLineNum(), ins.getLineNum(), "orange", "goto"));
 					}
 				}
 			}
@@ -167,17 +169,64 @@ public class DrawFlowDiagram {
 
 	}
 
-
-
-
 	private String getDotStrForEdge(int fromLineNum, int toLineNum, String edgeColor) {
+		return getDotStrForEdge(fromLineNum, toLineNum, edgeColor, null);
+	}
+
+	/**
+	 * Branch labels make the conditional paths readable: "true" is the jump target,
+	 * "false" is the fall-through, "goto" marks an unconditional jump.
+	 */
+	private String getDotStrForEdge(int fromLineNum, int toLineNum, String edgeColor, String edgeLabel) {
+		String attributes = (edgeLabel == null || edgeLabel.isEmpty())
+				? ""
+				: "[label=\"" + escapeDotLabel(edgeLabel) + "\" fontcolor=" + edgeColor + "]";
 		return "\tedge[color=" + edgeColor + "]\n" +
-		"\tnode_" + fromLineNum + "->node_" + toLineNum + "\n" +
+		"\tnode_" + fromLineNum + "->node_" + toLineNum + attributes + "\n" +
 		"\tedge[color=black]\n";
 	}
 
 	private String getDotStrForNode(Instruction instruction) {
-		String label = instruction.getIns().startsWith("return") ? "style=filled,fillcolor=yellow" : "";
-		return "\tnode_" + instruction.getLineNum() + " [label=\"<f0>" + instruction.getLineNum() + "|<f1>" + instruction.getIns() + "\"" + label + "];\n";
+		String ins = instruction.getIns();
+		String attributes = "";
+		if (ins.startsWith("return")) {
+			attributes = ",style=filled,fillcolor=yellow";
+		} else if (ins.startsWith("throw")) {
+			attributes = ",style=filled,fillcolor=\"#ffcdd2\"";
+		}
+		return "\tnode_" + instruction.getLineNum() + " [label=\"<f0>" + instruction.getLineNum()
+				+ "|<f1>" + escapeDotLabel(ins) + "\"" + attributes + "];\n";
+	}
+
+	/**
+	 * Smali instructions are full of quotes, pipes, braces and angle brackets. Left
+	 * raw they end the DOT string early or are read as record field separators, so
+	 * the whole diagram fails to parse. Escape every label character that means
+	 * something to Graphviz.
+	 */
+	private static String escapeDotLabel(String text) {
+		StringBuilder escaped = new StringBuilder(text.length() + 8);
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			switch (c) {
+				case '\\': escaped.append("\\\\"); break;
+				case '"': escaped.append("\\\""); break;
+				case '|':
+				case '{':
+				case '}':
+				case '<':
+				case '>':
+					escaped.append('\\').append(c);
+					break;
+				case '\n':
+				case '\r':
+				case '\t':
+					escaped.append(' ');
+					break;
+				default:
+					escaped.append(c);
+			}
+		}
+		return escaped.toString();
 	}
 }

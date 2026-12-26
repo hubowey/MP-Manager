@@ -61,3 +61,21 @@ fixture PNG came out 2400×1860. Limits: the export is a snapshot at the default
 zoom (SVG geometry is the document layout, not the viewport). The 2400 px cap
 bounds memory at the cost of small labels on huge graphs. AndroidSVG does not
 support every Graphviz output feature (some advanced font features).
+
+## Reading the diagram
+
+- Conditional edges now carry Graphviz labels: `true` is the jump target, `false`
+  the fall-through, and `goto` an unconditional branch. `return` nodes stay yellow,
+  `throw` nodes are light red so error exits stand out from normal returns.
+- Node and edge labels are escaped before they reach DOT (`escapeDotLabel` in
+  `DrawFlowDiagram`). Smali instructions contain quotes, pipes, braces and angle
+  brackets; unescaped they ended the quoted label early or were read as record
+  field separators, and the whole diagram failed to parse.
+- Tapping a node reports its line through the `FlowchartBridge` JavaScript
+  interface. `GraphFragment.jumpToSmaliLine` forwards the line to
+  `DexEditorActivity.jumpToSmaliLine`, which reuses the search-result navigation so
+  the editor scrolls only after it is laid out. The tapped node keeps an orange
+  stroke as feedback.
+- Long-pressing the export button writes `cache/flowcharts/<name>.svg` and shares it
+  as `image/svg+xml`; a normal tap still exports the capped PNG described above, so
+  wide methods can be zoomed without losing the 2400 px limit.
